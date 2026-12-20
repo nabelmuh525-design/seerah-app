@@ -2,53 +2,55 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 android {
-    namespace = "com.seerah.app"
+    namespace = "com.dhikri.islamic"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.seerah.encyclopedia"
+        applicationId = "com.dhikri.islamic"
         minSdk = 24
         targetSdk = 35
-        versionCode = 14
-        versionName = "3.0.1-alpha.5"
+        versionCode = 50
+        versionName = "4.4.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables {
+            useSupportLibrary = true
+        }
     }
 
-    val envStoreFile = System.getenv("SEERAH_KEYSTORE_PATH")
-    val envStorePass = System.getenv("SEERAH_STORE_PASSWORD")
-    val envKeyAlias = System.getenv("SEERAH_KEY_ALIAS")
-    val envKeyPass = System.getenv("SEERAH_KEY_PASSWORD")
-    val hasReleaseSigning = !envStoreFile.isNullOrBlank() &&
-        !envStorePass.isNullOrBlank() &&
-        !envKeyAlias.isNullOrBlank() &&
-        !envKeyPass.isNullOrBlank() &&
-        file(envStoreFile).exists()
-
     signingConfigs {
-        if (hasReleaseSigning) {
-            create("release") {
-                storeFile = file(envStoreFile!!)
-                storePassword = envStorePass
-                keyAlias = envKeyAlias
-                keyPassword = envKeyPass
+        create("release") {
+            val keystorePath = System.getenv("DHIKRI_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("DHIKRI_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("DHIKRI_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("DHIKRI_KEY_PASSWORD") ?: ""
             }
         }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            if (hasReleaseSigning) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            val keystorePath = System.getenv("DHIKRI_KEYSTORE_PATH")
+            signingConfig = if (!keystorePath.isNullOrBlank()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+        debug {
+            isMinifyEnabled = false
         }
     }
 
@@ -63,39 +65,41 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
     }
 }
 
-dependencies {
-    implementation(project(":core"))
-    implementation(project(":database"))
-    implementation(project(":domain"))
-    implementation(project(":data"))
-    implementation(project(":feature-home"))
-    implementation(project(":feature-timeline"))
-    implementation(project(":feature-atlas"))
-    implementation(project(":feature-battles"))
-    implementation(project(":feature-people"))
-    implementation(project(":feature-places"))
-    implementation(project(":feature-library"))
-    implementation(project(":feature-search"))
-    implementation(project(":feature-quran"))
-    implementation(project(":feature-hadith"))
-    implementation(project(":feature-settings"))
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.incremental", "true")
+}
 
+dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.graphics)
+    implementation(libs.androidx.ui.tooling.preview)
+    implementation(libs.androidx.material3)
+    implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.coroutines.android)
 
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
-
     testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.test.ext.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
+    debugImplementation(libs.androidx.ui.tooling)
 }
